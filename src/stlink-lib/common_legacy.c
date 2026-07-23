@@ -455,9 +455,13 @@ int32_t stlink_exit_debug_mode(stlink_t *sl) {
       return 0;
   }
 
-  if(sl->flash_type != STM32_FLASH_TYPE_UNKNOWN &&
-      sl->core_stat != TARGET_RESET) {
-    // stop debugging if the target has been identified
+  if(sl->flash_type != STM32_FLASH_TYPE_UNKNOWN) {
+    /* Disarm the vector catches armed at connect (stlink_soft_reset): DEMCR lives in the debug power
+     * domain, so VC_CORERESET survives every system reset. Then stop debugging. Both writes must also
+     * happen when the last command was a reset (core_stat == TARGET_RESET, previously skipped here):
+     * leaving C_DEBUGEN set with VC_CORERESET armed halts the target at its reset vector on the next
+     * software reset — silently, with no debugger attached to resume it. */
+    stlink_write_debug32(sl, STM32_REG_CM3_DEMCR, 0);
     stlink_write_debug32(sl, STM32_REG_DHCSR, STM32_REG_DHCSR_DBGKEY);
   }
 
